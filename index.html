@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PHP Retail Scanner</title>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        :root {
+            --accent: #00e676;
+            --dark: #121212;
+            --card: #1e1e1e;
+        }
+        body {
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--dark);
+            color: white;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+        /* Top Header */
+        header {
+            padding: 15px;
+            text-align: center;
+            background: var(--card);
+            border-bottom: 2px solid var(--accent);
+        }
+        /* Camera Area */
+        #reader {
+            width: 100%;
+            max-width: 500px;
+            margin: 10px auto;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid #333;
+        }
+        /* Dashboard UI */
+        .container {
+            flex: 1;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .summary-card {
+            background: var(--card);
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+        }
+        .total-label { font-size: 0.9rem; color: #aaa; text-transform: uppercase; }
+        .total-amount { font-size: 3rem; font-weight: bold; color: var(--accent); }
+
+        .item-list {
+            flex: 1;
+            background: rgba(255,255,255,0.05);
+            border-radius: 12px;
+            padding: 10px;
+            overflow-y: auto;
+        }
+        .scanned-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px;
+            border-bottom: 1px solid #333;
+            animation: slideIn 0.3s ease-out;
+        }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h2 style="margin:0;">StoreScan Pro</h2>
+</header>
+
+<div class="container">
+    <div id="reader"></div>
+
+    <div class="summary-card">
+        <div class="total-label">Total Amount Due</div>
+        <div class="total-amount" id="grand-total">₱0.00</div>
+    </div>
+
+    <div class="item-list" id="cart-items">
+        <div style="text-align:center; color:#666; margin-top:20px;">Ready to scan...</div>
+    </div>
+    
+    <button onclick="location.reload()" style="background:#ff5252; color:white; border:none; padding:12px; border-radius:8px; cursor:pointer;">Clear Transaction</button>
+</div>
+
+<script>
+    let total = 0;
+    let isScanning = true;
+
+    // 1. Setup the Beep Sound
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playScanSound() {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'square'; // Sharper "retail" beep
+        osc.frequency.setValueAtTime(1000, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.1);
+    }
+
+    // 2. Formatting Currency for PHP
+    const phpFormat = new Intl.NumberFormat('en-PH', {
+        style: 'currency',
+        currency: 'PHP',
+    });
+
+    // 3. Handle Successful Scan
+    function onScanSuccess(decodedText, decodedResult) {
+        if (!isScanning) return;
+        
+        // Pause briefly to prevent duplicate scans of the same item
+        isScanning = false;
+        playScanSound();
+
+        // SIMULATION: In a real app, you'd fetch the product name/price from your database using 'decodedText'
+        const mockPrice = Math.floor(Math.random() * 150) + 10;
+        const productName = "Item " + decodedText.substring(0, 5);
+        
+        updateCart(productName, mockPrice);
+
+        // Resume scanning after 1.5 seconds
+        setTimeout(() => { isScanning = true; }, 1500);
+    }
+
+    function updateCart(name, price) {
+        total += price;
+        document.getElementById('grand-total').innerText = phpFormat.format(total);
+
+        const cart = document.getElementById('cart-items');
+        if (cart.innerText === "Ready to scan...") cart.innerHTML = "";
+
+        const itemDiv = document.createElement('div');
+        itemDiv.className = 'scanned-item';
+        itemDiv.innerHTML = `<span>${name}</span> <strong>${phpFormat.format(price)}</strong>`;
+        cart.prepend(itemDiv);
+    }
+
+    // 4. Start the Camera
+    const html5QrcodeScanner = new Html5QrcodeScanner("reader", { 
+        fps: 10, 
+        qrbox: {width: 250, height: 150},
+        rememberLastUsedCamera: true
+    });
+    html5QrcodeScanner.render(onScanSuccess);
+</script>
+
+</body>
+</html>
